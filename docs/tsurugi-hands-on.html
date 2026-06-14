@@ -1,0 +1,605 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tsurugi Hands-On — Workers, Connections, and Read/Write</title>
+  <style>
+    :root {
+      --bg: #0f1419;
+      --surface: #1a2332;
+      --border: #2d3a4f;
+      --text: #e6edf3;
+      --muted: #8b9cb3;
+      --accent: #6cb6ff;
+      --green: #3fb950;
+      --orange: #d29922;
+      --magenta: #d2a8ff;
+      --red: #f85149;
+      --code-bg: #161b22;
+      --font: "Segoe UI", system-ui, -apple-system, sans-serif;
+      --mono: "Cascadia Code", "Fira Code", "JetBrains Mono", Consolas, monospace;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font);
+      line-height: 1.65;
+      font-size: 17px;
+    }
+    header {
+      background: linear-gradient(135deg, #1a2332 0%, #0d2137 100%);
+      border-bottom: 1px solid var(--border);
+      padding: 2.5rem 1.5rem 2rem;
+    }
+    header h1 { margin: 0 0 .5rem; font-size: 1.9rem; font-weight: 600; }
+    header p { margin: 0; color: var(--muted); max-width: 52rem; }
+    main { max-width: 52rem; margin: 0 auto; padding: 2rem 1.5rem 4rem; }
+    h2 {
+      margin: 2.5rem 0 1rem;
+      font-size: 1.35rem;
+      color: var(--accent);
+      border-bottom: 1px solid var(--border);
+      padding-bottom: .4rem;
+    }
+    h3 { margin: 1.75rem 0 .75rem; font-size: 1.1rem; color: var(--magenta); }
+    p { margin: .75rem 0; }
+    ul, ol { margin: .75rem 0; padding-left: 1.4rem; }
+    li { margin: .35rem 0; }
+    a { color: var(--accent); }
+    code {
+      font-family: var(--mono);
+      font-size: .88em;
+      background: var(--code-bg);
+      padding: .15em .4em;
+      border-radius: 4px;
+      border: 1px solid var(--border);
+    }
+    pre {
+      background: var(--code-bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 1rem 1.1rem;
+      overflow-x: auto;
+      font-family: var(--mono);
+      font-size: .82rem;
+      line-height: 1.5;
+      margin: 1rem 0;
+    }
+    pre code { background: none; border: none; padding: 0; font-size: inherit; }
+    .diagram {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 1.25rem;
+      margin: 1.25rem 0;
+      font-family: var(--mono);
+      font-size: .8rem;
+      line-height: 1.45;
+      white-space: pre;
+      overflow-x: auto;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 1rem 0;
+      font-size: .95rem;
+    }
+    th, td {
+      border: 1px solid var(--border);
+      padding: .55rem .75rem;
+      text-align: left;
+    }
+    th { background: var(--surface); color: var(--accent); }
+    .callout {
+      border-left: 4px solid var(--orange);
+      background: rgba(210, 153, 34, .08);
+      padding: .9rem 1.1rem;
+      margin: 1.25rem 0;
+      border-radius: 0 6px 6px 0;
+    }
+    .callout.good { border-left-color: var(--green); background: rgba(63, 185, 80, .08); }
+    .callout.bad { border-left-color: var(--red); background: rgba(248, 81, 73, .08); }
+    .tag {
+      display: inline-block;
+      font-size: .75rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: .04em;
+      padding: .2em .55em;
+      border-radius: 4px;
+      margin-right: .4rem;
+    }
+    .tag.python { background: #1f3d5c; color: #79c0ff; }
+    .tag.java { background: #3d2a1f; color: #ffa657; }
+    .tag.sql { background: #2d1f3d; color: var(--magenta); }
+    nav.toc {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 1rem 1.25rem;
+      margin-bottom: 2rem;
+    }
+    nav.toc ol { margin: 0; }
+    nav.toc a { text-decoration: none; }
+    nav.toc a:hover { text-decoration: underline; }
+    footer {
+      margin-top: 3rem;
+      padding-top: 1.5rem;
+      border-top: 1px solid var(--border);
+      color: var(--muted);
+      font-size: .9rem;
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>Tsurugi Hands-On</h1>
+  <p>
+    Workers, connections, transactions, and how to read and write
+    <strong>tables</strong>, <strong>rows</strong>, and <strong>cells</strong>
+    in Tsurugi DB — with examples from this repo's benchmark and ingest code.
+  </p>
+</header>
+
+<main>
+
+<nav class="toc">
+  <strong>Contents</strong>
+  <ol>
+    <li><a href="#definitions">Definitions: thread, worker, connection</a></li>
+    <li><a href="#benchmark">How this repo's benchmark works</a></li>
+    <li><a href="#model">Tsurugi's data model</a></li>
+    <li><a href="#transactions">RTX vs OCC (read vs write)</a></li>
+    <li><a href="#ddl">Tables — create and drop</a></li>
+    <li><a href="#rows">Rows — insert, update, delete</a></li>
+    <li><a href="#cells">Cells — select one value or many columns</a></li>
+    <li><a href="#python">Python driver examples</a></li>
+    <li><a href="#java">Java / Tsubakuro IPC examples</a></li>
+    <li><a href="#try-it">Try it yourself</a></li>
+  </ol>
+</nav>
+
+<!-- ── 1. Definitions ─────────────────────────────────────────────── -->
+
+<h2 id="definitions">1. Definitions: thread, worker, connection</h2>
+
+<p>
+  These terms get mixed up constantly. In <em>this</em> benchmark they mean:
+</p>
+
+<table>
+  <thead>
+    <tr><th>Term</th><th>What it is</th><th>In our code</th></tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Thread</strong></td>
+      <td>An OS-scheduled execution context inside your process.</td>
+      <td>Created by <code>ThreadPoolExecutor</code> (Python) or <code>Executors.newFixedThreadPool</code> (Java).</td>
+    </tr>
+    <tr>
+      <td><strong>Worker</strong></td>
+      <td>A unit of benchmark work assigned to <em>one</em> thread. We use "worker" and "thread" interchangeably: <strong>1 worker = 1 thread</strong>.</td>
+      <td><code>run_worker()</code> / <code>readWorker()</code> — one callable per thread.</td>
+    </tr>
+    <tr>
+      <td><strong>Connection</strong></td>
+      <td>A live client session to the database server (socket/IPC channel + protocol state).</td>
+      <td>One psycopg2 connection, one ES client, or one Tsurugi <code>Session</code>+<code>SqlClient</code> <em>per worker thread</em>.</td>
+    </tr>
+    <tr>
+      <td><strong>Transaction</strong></td>
+      <td>A bounded unit of work with begin/commit (or rollback). Many transactions can run on one connection, but only one at a time per connection.</td>
+      <td>Each query in the benchmark opens a fresh transaction, runs one statement, commits.</td>
+    </tr>
+  </tbody>
+</table>
+
+<h3>The rule for a fair client-side benchmark</h3>
+
+<div class="callout good">
+  <strong>One worker → one thread → one connection.</strong>
+  <p style="margin:.5rem 0 0">
+    If 12 workers run concurrently, the database should see <strong>12 independent client connections</strong>, not 12 threads fighting over 1 shared client.
+  </p>
+</div>
+
+<div class="diagram">  BEFORE (unfair — Tsurugi only)
+  ┌─────────┐ ┌─────────┐ ┌─────────┐
+  │Thread 1 │ │Thread 2 │ │Thread 3 │   … 12 threads
+  └────┬────┘ └────┬────┘ └────┬────┘
+       │           │           │
+       └───────────┼───────────┘
+                   ▼
+            ONE shared SqlClient        ← bottleneck / lock contention
+                   │
+                   ▼
+              Tsurugi server
+
+
+  AFTER (fair — all three databases)
+  ┌─────────┐     ┌─────────┐     ┌─────────┐
+  │Thread 1 │     │Thread 2 │     │Thread 3 │   … N threads
+  │ Conn 1  │     │ Conn 2  │     │ Conn 3  │
+  └────┬────┘     └────┬────┘     └────┬────┘
+       │               │               │
+       ▼               ▼               ▼
+              Tsurugi / PostgreSQL / Elasticsearch</div>
+
+<p>
+  <strong>Not</strong> "one connection overall for the whole program" — that would serialize all workers through a single client object even if you spawn many threads.
+</p>
+
+<!-- ── 2. Benchmark ──────────────────────────────────────────────── -->
+
+<h2 id="benchmark">2. How this repo's benchmark works</h2>
+
+<p>Environment variables (shared across PG, ES, and Tsurugi):</p>
+
+<table>
+  <thead>
+    <tr><th>Variable</th><th>Default</th><th>Effect</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><code>READ_WORKERS</code></td><td>12</td><td>Read threads = read connections per DB</td></tr>
+    <tr><td><code>WRITE_WORKERS</code></td><td>20</td><td>Write threads = write connections per DB</td></tr>
+    <tr><td><code>ITERATIONS_PER_THREAD</code></td><td>100</td><td>Each read worker loops this many times; each loop runs 3 queries</td></tr>
+    <tr><td><code>WRITE_ITERATIONS</code></td><td>50</td><td>Single-row inserts per write worker</td></tr>
+  </tbody>
+</table>
+
+<p>Total work per database:</p>
+<ul>
+  <li>Read: <code>READ_WORKERS × ITERATIONS_PER_THREAD × 3</code> timed queries (default 3,600)</li>
+  <li>Write: <code>WRITE_WORKERS × WRITE_ITERATIONS</code> timed inserts (default 1,000)</li>
+</ul>
+
+<h3>Python side (PostgreSQL &amp; Elasticsearch)</h3>
+<p>
+  <code>BenchmarkRunner</code> stores the connection in <code>threading.local()</code>.
+  The thread pool pre-warms by submitting one <code>get_conn()</code> per worker before the clock starts — so when benchmark tasks run on the same threads, each already owns a connection.
+</p>
+
+<h3>Java side (Tsurugi IPC)</h3>
+<p>
+  <code>Main.java</code> uses <code>ThreadLocal&lt;WorkerResources&gt;</code> the same way:
+  each worker opens its own <code>SessionBuilder.connect(...).create()</code> and
+  <code>SqlClient.attach(session)</code>, prepares statements once, then reuses them for all iterations on that thread.
+</p>
+
+<!-- ── 3. Data model ───────────────────────────────────────────── -->
+
+<h2 id="model">3. Tsurugi's data model</h2>
+
+<p>Tsurugi is a relational SQL database. You work with familiar concepts:</p>
+
+<table>
+  <thead>
+    <tr><th>Concept</th><th>Tsurugi</th><th>This demo</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><strong>Table</strong></td><td>Named collection of rows with a fixed schema</td><td><code>logs</code></td></tr>
+    <tr><td><strong>Row</strong></td><td>One record; identified by primary key</td><td>One log entry (<code>id</code>, <code>ts</code>, <code>amount</code>, <code>message_text</code>)</td></tr>
+    <tr><td><strong>Cell</strong></td><td>One column value in one row</td><td>e.g. <code>amount = 42.50</code> for a given <code>id</code></td></tr>
+  </tbody>
+</table>
+
+<p>
+  There is no separate "document" or "cell store" API like Redis or MongoDB.
+  You use <strong>SQL</strong> for everything: DDL to define tables, DML to change rows,
+  SELECT to read cells.
+</p>
+
+<!-- ── 4. Transactions ───────────────────────────────────────────── -->
+
+<h2 id="transactions">4. RTX vs OCC — read vs write transactions</h2>
+
+<p>Every operation in Tsurugi runs inside a <strong>transaction</strong>. Pick the type before you execute:</p>
+
+<table>
+  <thead>
+    <tr><th>Type</th><th>Name</th><th>Use for</th><th>Python (<code>tsurugi_dbapi</code>)</th><th>Java (Tsubakuro)</th></tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>RTX</strong></td>
+      <td>Read-only</td>
+      <td>SELECT, COUNT, aggregates</td>
+      <td><code>TransactionType.RTX</code></td>
+      <td><code>TransactionType.READ_ONLY</code></td>
+    </tr>
+    <tr>
+      <td><strong>OCC</strong></td>
+      <td>Optimistic concurrency</td>
+      <td>INSERT, UPDATE, DELETE, DDL</td>
+      <td><code>TransactionType.OCC</code></td>
+      <td><code>TransactionType.SHORT</code></td>
+    </tr>
+  </tbody>
+</table>
+
+<div class="callout">
+  <strong>Always commit.</strong> Even read transactions must be committed (or rolled back) to end the transaction. Forgetting <code>commit()</code> leaves the connection busy.
+</div>
+
+<p>Typical pattern:</p>
+<ol>
+  <li>Set transaction type on the connection (Python) or pass options when creating the transaction (Java)</li>
+  <li>Execute SQL</li>
+  <li>Fetch results (reads) or check row counts (writes)</li>
+  <li><code>commit()</code> — or <code>rollback()</code> on error</li>
+</ol>
+
+<!-- ── 5. DDL ──────────────────────────────────────────────────── -->
+
+<h2 id="ddl">5. Tables — create and drop</h2>
+
+<p><span class="tag sql">SQL</span> Tables are defined with standard DDL. Each DDL statement is its own OCC transaction.</p>
+
+<pre><code>DROP TABLE IF EXISTS logs;
+
+CREATE TABLE logs (
+    id            VARCHAR(36) PRIMARY KEY,
+    ts            VARCHAR(30) NOT NULL,
+    amount        DOUBLE NOT NULL,
+    message_text  VARCHAR(1000) NOT NULL
+);</code></pre>
+
+<p><span class="tag python">Python</span> From <code>ingest.py</code>:</p>
+
+<pre><code>import tsurugi_dbapi as tsurugi
+from lib.db_utils import make_connection
+
+conn = make_connection()
+conn.transaction_option = tsurugi.TransactionOption(tsurugi.TransactionType.OCC)
+cur = conn.cursor()
+cur.execute("DROP TABLE IF EXISTS logs")
+conn.commit()
+
+conn.transaction_option = tsurugi.TransactionOption(tsurugi.TransactionType.OCC)
+cur = conn.cursor()
+cur.execute("""CREATE TABLE logs (
+    id VARCHAR(36) PRIMARY KEY,
+    ts VARCHAR(30) NOT NULL,
+    amount DOUBLE NOT NULL,
+    message_text VARCHAR(1000) NOT NULL
+)""")
+conn.commit()</code></pre>
+
+<p><strong>List tables</strong> (metadata API, not SQL):</p>
+<pre><code>tables = conn.list_tables()   # e.g. ["logs"]
+meta = conn.get_table_metadata("logs")
+print(meta.primary_keys, meta.columns)</code></pre>
+
+<!-- ── 6. Rows ─────────────────────────────────────────────────── -->
+
+<h2 id="rows">6. Rows — insert, update, delete</h2>
+
+<h3>Insert one row</h3>
+
+<p><span class="tag sql">SQL</span> Placeholders: <code>?</code> in Python driver, <code>:name</code> in Java Tsubakuro.</p>
+
+<p><span class="tag python">Python</span></p>
+<pre><code>conn.transaction_option = tsurugi.TransactionOption(tsurugi.TransactionType.OCC)
+cur = conn.cursor()
+cur.execute(
+    "INSERT INTO logs (id, ts, amount, message_text) VALUES (?, ?, ?, ?)",
+    ("550e8400-e29b-41d4-a716-446655440000",
+     "2026-06-08T12:00:00Z",
+     123.45,
+     "payment received"),
+)
+conn.commit()</code></pre>
+
+<p><span class="tag java">Java</span> From the IPC benchmark write path:</p>
+<pre><code>try (Transaction tx = client.createTransaction(WRITE_TXN).await()) {
+    tx.executeStatement(insertStmt,
+        Parameters.of("id", id),
+        Parameters.of("ts", ts),
+        Parameters.of("amount", amount),
+        Parameters.of("message_text", message)).await();
+    tx.commit().await();
+}</code></pre>
+
+<h3>Insert many rows (batch in one transaction)</h3>
+<p><span class="tag python">Python</span> <code>ingest.py</code> commits every 5,000 rows — one long OCC transaction per batch:</p>
+<pre><code>conn.transaction_option = tsurugi.TransactionOption(tsurugi.TransactionType.OCC)
+cur = conn.cursor()
+for i, record in enumerate(records):
+    cur.execute(
+        "INSERT INTO logs (id, ts, amount, message_text) VALUES (?, ?, ?, ?)",
+        (record["id"], record["timestamp"], float(record["amount"]), record["message_text"][:999]),
+    )
+    if (i + 1) % 5000 == 0:
+        conn.commit()
+        conn.transaction_option = tsurugi.TransactionOption(tsurugi.TransactionType.OCC)
+        cur = conn.cursor()
+conn.commit()  # remaining rows</code></pre>
+
+<h3>Update / delete rows</h3>
+<pre><code>-- Update cells in matching rows
+UPDATE logs SET amount = 0 WHERE id = ?;
+
+-- Remove a row
+DELETE FROM logs WHERE id = ?;</code></pre>
+
+<pre><code>conn.transaction_option = tsurugi.TransactionOption(tsurugi.TransactionType.OCC)
+cur = conn.cursor()
+cur.execute("UPDATE logs SET amount = ? WHERE id = ?", (99.99, row_id))
+conn.commit()</code></pre>
+
+<!-- ── 7. Cells ──────────────────────────────────────────────────── -->
+
+<h2 id="cells">7. Cells — reading values</h2>
+
+<h3>One row by primary key (point lookup)</h3>
+
+<pre><code>SELECT id, ts, amount, message_text FROM logs WHERE id = ?;</code></pre>
+
+<p><span class="tag python">Python</span></p>
+<pre><code>from lib.db_utils import execute_read
+
+rows, latency_ms = execute_read(
+    conn,
+    "SELECT id, ts, amount, message_text FROM logs WHERE id = ?",
+    (record_id,),
+)
+# rows[0] is a tuple of cell values: (id, ts, amount, message_text)
+id_val, ts_val, amount_val, text_val = rows[0]</code></pre>
+
+<p><span class="tag java">Java</span> Cursor-style: advance row, then column, then typed fetch:</p>
+<pre><code>try (Transaction tx = client.createTransaction(READ_TXN).await()) {
+    try (ResultSet rs = tx.executeQuery(lookupStmt, Parameters.of("id", id)).await()) {
+        while (rs.nextRow()) {
+            while (rs.nextColumn()) {
+                if (!rs.isNull()) {
+                    String text = rs.fetchCharacterValue();  // for VARCHAR
+                    // or fetchFloat8Value(), fetchInt4Value(), etc.
+                }
+            }
+        }
+    }
+    tx.commit().await();
+}</code></pre>
+
+<h3>Aggregate over many rows (one result cell)</h3>
+<pre><code>SELECT SUM(amount) FROM logs WHERE amount > ?;</code></pre>
+
+<pre><code>rows, _ = execute_read(conn, "SELECT SUM(amount) FROM logs WHERE amount > ?", (1000.0,))
+total = rows[0][0]   # single cell in the result</code></pre>
+
+<h3>Search / filter (FTS-style)</h3>
+<p>Tsurugi in this demo uses SQL <code>LIKE</code> (not PostgreSQL <code>tsvector</code>):</p>
+<pre><code>SELECT COUNT(*) FROM logs WHERE message_text LIKE ?;
+-- parameter: "%timeout%"</code></pre>
+
+<h3>Read a page of rows (table scan)</h3>
+<p>From <code>server.py</code> — paginated SELECT returning many rows, each mapped to a dict of column → cell value:</p>
+<pre><code>conn.transaction_option = tsurugi.TransactionOption(tsurugi.TransactionType.RTX)
+cur = conn.cursor()
+cur.execute(f"SELECT * FROM logs ORDER BY id LIMIT ? OFFSET ?", (page_size, offset))
+col_names = [d[0] for d in cur.description]
+rows = []
+for row in cur.fetchall():
+    rows.append(dict(zip(col_names, row)))
+conn.commit()</code></pre>
+
+<!-- ── 8. Python driver ────────────────────────────────────────── -->
+
+<h2 id="python">8. Python driver cheat sheet</h2>
+
+<p>Package: <code>tsurugi-dbapi</code>. Default endpoint in this repo: <code>tcp://localhost:12345</code>.</p>
+
+<pre><code>import tsurugi_dbapi as tsurugi
+
+# 1. Connect (one Connection object = one client session)
+conn = tsurugi.connect(endpoint="tcp://localhost:12345", default_timeout=30)
+
+# 2. Write path (OCC)
+conn.transaction_option = tsurugi.TransactionOption(tsurugi.TransactionType.OCC)
+cur = conn.cursor()
+cur.execute("INSERT INTO logs (...) VALUES (?, ?, ?, ?)", params)
+conn.commit()
+
+# 3. Read path (RTX)
+conn.transaction_option = tsurugi.TransactionOption(tsurugi.TransactionType.RTX)
+cur = conn.cursor()
+cur.execute("SELECT amount FROM logs WHERE id = ?", (row_id,))
+cell = cur.fetchone()[0]
+conn.commit()
+
+# 4. Cleanup
+conn.close()</code></pre>
+
+<div class="callout">
+  <strong>IPC from Python?</strong> The Python driver only supports TCP in this project.
+  The benchmark runs Tsurugi through Java/Tsubakuro over <code>ipc:tsurugi</code> for the low-latency path, but uses the <em>same</em> one-connection-per-worker model.
+</div>
+
+<!-- ── 9. Java driver ────────────────────────────────────────────── -->
+
+<h2 id="java">9. Java / Tsubakuro IPC cheat sheet</h2>
+
+<pre><code>// 1. Connect — do this once per worker thread
+Session session = SessionBuilder.connect("ipc:tsurugi")
+    .withLabel("my-app")
+    .create();
+SqlClient client = SqlClient.attach(session);
+
+// 2. Prepare once, reuse many times
+PreparedStatement stmt = client.prepare(
+    "SELECT amount FROM logs WHERE id = :id",
+    Placeholders.of("id", String.class)
+).await();
+
+// 3. Read transaction
+SqlRequest.TransactionOption readTxn =
+    SqlRequest.TransactionOption.newBuilder()
+        .setType(SqlRequest.TransactionType.READ_ONLY)
+        .build();
+
+try (Transaction tx = client.createTransaction(readTxn).await()) {
+    try (ResultSet rs = tx.executeQuery(stmt, Parameters.of("id", id)).await()) {
+        // iterate rs.nextRow() / rs.nextColumn() / fetch*Value()
+    }
+    tx.commit().await();
+}
+
+// 4. Close when the worker thread is done
+client.close();
+session.close();</code></pre>
+
+<!-- ── 10. Try it ──────────────────────────────────────────────── -->
+
+<h2 id="try-it">10. Try it yourself</h2>
+
+<h3>Quick smoke benchmark (4 workers, few iterations)</h3>
+<pre><code># Start databases
+docker compose up -d
+
+# Load data
+uv run python generate_data.py
+uv run python ingest.py
+
+# Tsurugi IPC harness (inside benchmark container or locally with IPC socket)
+READ_WORKERS=4 ITERATIONS_PER_THREAD=5 WRITE_WORKERS=4 WRITE_ITERATIONS=3 \
+  ./tsurugi_ipc_bench/run.sh
+
+# PG + ES benchmark, merges Tsurugi JSON
+READ_WORKERS=4 ITERATIONS_PER_THREAD=5 WRITE_WORKERS=4 WRITE_ITERATIONS=3 \
+  uv run python benchmark.py</code></pre>
+
+<h3>Interactive SQL UI</h3>
+<pre><code>uv run uvicorn server:app --reload --port 8000
+# Open http://localhost:8000 — browse tables, rows, run SQL in the console</code></pre>
+
+<h3>Experiment: change concurrency together</h3>
+<pre><code># 1 worker = 1 connection — total queries still scale with workers
+READ_WORKERS=1  uv run python benchmark.py   # 300 read queries (1×100×3)
+READ_WORKERS=8  uv run python benchmark.py   # 2400 read queries
+
+# Compare latency vs QPS as you sweep READ_WORKERS=1,2,4,8,12,…</code></pre>
+
+<h3>Files to read in this repo</h3>
+<ul>
+  <li><code>benchmark.py</code> — thread-local connections, pre-warm, timing</li>
+  <li><code>tsurugi_ipc_bench/Main.java</code> — per-thread Session, prepared statements</li>
+  <li><code>ingest.py</code> — DDL + bulk insert</li>
+  <li><code>lib/db_utils.py</code> — <code>execute_read</code> / <code>execute_write</code> helpers</li>
+  <li><code>server.py</code> — REST API over RTX/OCC for the web UI</li>
+</ul>
+
+<footer>
+  <p>
+    Part of the <strong>tsurugi-demo</strong> benchmark project.
+    Open this file in a browser: <code>docs/tsurugi-hands-on.html</code>
+  </p>
+</footer>
+
+</main>
+</body>
+</html>

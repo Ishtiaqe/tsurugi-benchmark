@@ -1,0 +1,22 @@
+[
+  "network",
+  "timeout",
+  "latency",
+  "failure",
+  "database",
+  "exception",
+  "overflow",
+  "connection",
+  "threshold",
+  "retry",
+  "corrupt",
+  "mismatch",
+  "stale",
+  "collision",
+  "deadlock",
+  "cache",
+  "serialization",
+  "migration",
+  "rollback",
+  "panic"
+]

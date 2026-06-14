@@ -1,0 +1,95 @@
+services:
+  postgres:
+    image: postgres:16
+    # Research protocol: every engine is capped at 4GB and tuned for that
+    # budget (PG default shared_buffers=128MB is far too small for a 1M-row
+    # working set). Engines run one at a time so each gets the whole CPU.
+    mem_limit: "4g"
+    command:
+      - "postgres"
+      - "-c"
+      - "shared_buffers=1GB"
+      - "-c"
+      - "effective_cache_size=3GB"
+      - "-c"
+      - "work_mem=32MB"
+      - "-c"
+      - "max_wal_size=2GB"
+      - "-c"
+      - "max_parallel_workers_per_gather=4"
+    ports:
+      - "5432:5432"
+    environment:
+      POSTGRES_DB: benchmark
+      POSTGRES_USER: bench
+      POSTGRES_PASSWORD: bench
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    networks:
+      - benchmark_net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U bench -d benchmark"]
+      interval: 10s
+      timeout: 5s
+      retries: 15
+      start_period: 30s
+
+  elasticsearch:
+    image: elasticsearch:8.17.0
+    # Research protocol: 4GB container cap; JVM heap at the recommended 50%.
+    mem_limit: "4g"
+    ports:
+      - "9200:9200"
+    environment:
+      - LOG_LEVEL=warn
+      - discovery.type=single-node
+      - xpack.security.enabled=false
+      - ES_JAVA_OPTS=-Xms2g -Xmx2g
+    volumes:
+      - es_data:/usr/share/elasticsearch/data
+    networks:
+      - benchmark_net
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:9200/_cluster/health | grep -qE '\"status\":\"(green|yellow)\"'"]
+      interval: 10s
+      timeout: 10s
+      retries: 15
+      start_period: 60s
+
+  tsurugi:
+    image: ghcr.io/project-tsurugi/tsurugidb:latest
+    ports:
+      - "12345:12345"
+    ipc: host
+    shm_size: "4gb"
+    # Research protocol: 4GB cap like the other engines. Tsurugi is fully
+    # in-memory (measured ~2KB RAM per ~170B row at 1.10.0): 10M rows
+    # OOM-killed it at 8g, 5M rows needed ~10GB — the 1M-row dataset is the
+    # largest that fits this budget with scan headroom.
+    mem_limit: "4g"
+    volumes:
+      - tsurugi_data:/var/lib/tsurugidb
+      # Benchmark tuning + datastore relocation onto the persistent volume
+      # (the image default log_location is outside any volume, so Tsurugi
+      # data was lost on every container recreate).
+      - ./docker/tsurugi.ini:/usr/lib/tsurugi-1.10.0/var/etc/tsurugi.ini:ro
+    networks:
+      - benchmark_net
+    healthcheck:
+      # Must match a marker that only appears on a REAL connection — tgsql
+      # echoes 'start transaction implicitly' even when the server is down,
+      # which made the old 'transaction' grep report dead servers as healthy.
+      test: ["CMD-SHELL", "echo 'BEGIN; COMMIT;' | tgsql -c tcp://localhost:12345 --no-auth 2>&1 | grep -q 'connected: tsurugidb' || exit 1"]
+      interval: 10s
+      timeout: 10s
+      retries: 15
+      start_period: 30s
+
+volumes:
+  pg_data:
+  es_data:
+  tsurugi_data:
+
+networks:
+  benchmark_net:
+    driver: bridge

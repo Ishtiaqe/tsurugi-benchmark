@@ -1,0 +1,35 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.egg-info/
+.venv/
+.env
+*.log
+
+# Rust
+tsurugi_rust_bench/target/
+Cargo.lock
+
+# Node/UI
+ui/node_modules/
+ui/dist/
+node_modules/
+dist/
+
+# IDE & Claude Code (never push these)
+.claude/
+CLAUDE.md
+AGENTS.md
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Data (keep seeds, remove large datasets)
+data/logs_full_10m.jsonl
+benchmark_results/*.log
