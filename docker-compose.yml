@@ -1,18 +1,20 @@
 services:
   postgres:
     image: postgres:16
-    # Research protocol: every engine is capped at 4GB and tuned for that
-    # budget (PG default shared_buffers=128MB is far too small for a 1M-row
-    # working set). Engines run one at a time so each gets the whole CPU.
-    mem_limit: "4g"
+    # Research protocol: every engine is capped at 8GB and tuned for that
+    # budget. Engines run one at a time so each gets the whole CPU.
+    # shm_size is set to 512MB so parallel workers have enough /dev/shm for
+    # sort/hash DSM segments on a 10M-row dataset (Docker default is 64MB).
+    mem_limit: "8g"
+    shm_size: "512m"
     command:
       - "postgres"
       - "-c"
-      - "shared_buffers=1GB"
+      - "shared_buffers=2GB"
       - "-c"
-      - "effective_cache_size=3GB"
+      - "effective_cache_size=6GB"
       - "-c"
-      - "work_mem=32MB"
+      - "work_mem=64MB"
       - "-c"
       - "max_wal_size=2GB"
       - "-c"
@@ -36,15 +38,15 @@ services:
 
   elasticsearch:
     image: elasticsearch:8.17.0
-    # Research protocol: 4GB container cap; JVM heap at the recommended 50%.
-    mem_limit: "4g"
+    # Research protocol: 8GB container cap; JVM heap at the recommended 50%.
+    mem_limit: "8g"
     ports:
       - "9200:9200"
     environment:
       - LOG_LEVEL=warn
       - discovery.type=single-node
       - xpack.security.enabled=false
-      - ES_JAVA_OPTS=-Xms2g -Xmx2g
+      - ES_JAVA_OPTS=-Xms4g -Xmx4g
     volumes:
       - es_data:/usr/share/elasticsearch/data
     networks:
@@ -61,12 +63,12 @@ services:
     ports:
       - "12345:12345"
     ipc: host
-    shm_size: "4gb"
-    # Research protocol: 4GB cap like the other engines. Tsurugi is fully
-    # in-memory (measured ~2KB RAM per ~170B row at 1.10.0): 10M rows
-    # OOM-killed it at 8g, 5M rows needed ~10GB — the 1M-row dataset is the
-    # largest that fits this budget with scan headroom.
-    mem_limit: "4g"
+    shm_size: "8gb"
+    # Research protocol: 8GB cap like the other engines. Tsurugi is fully
+    # in-memory (~2KB RAM per ~170B row at 1.10.0): at 8GB, expect ~4M rows
+    # before hitting the memory ceiling. The 10M-row dataset will exercise
+    # OOM behaviour — document outcomes honestly.
+    mem_limit: "8g"
     volumes:
       - tsurugi_data:/var/lib/tsurugidb
       # Benchmark tuning + datastore relocation onto the persistent volume

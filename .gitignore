@@ -30,6 +30,10 @@ AGENTS.md
 .DS_Store
 Thumbs.db
 
-# Data (keep seeds, remove large datasets)
+# Data (keep seeds, remove large/generated datasets)
+data/logs.jsonl
 data/logs_full_10m.jsonl
+data/loaded_ids.json
+data/ts_bounds.json
+data/tsurugi_ipc_results.json
 benchmark_results/*.log

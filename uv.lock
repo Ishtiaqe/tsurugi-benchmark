@@ -590,19 +590,7 @@ wheels = [
 ]
 
 [[package]]
-name = "tsurugi-dbapi"
-version = "0.9.0"
-source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/dd/96/367f9ac179575be6be992dffdf50bf48be245e2fa8884887666eecb3bb9b/tsurugi_dbapi-0.9.0.tar.gz", hash = "sha256:f4bc8c4c3953fbbaf2cbfdda0d06930f832162ed95a1fdf55b68c7b227db9f95", size = 219845, upload-time = "2026-04-06T02:53:28.869Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/1d/4c/6fbbb49191af523383193da29d2833fe3e30b765d34c4392cf9b9c5f7e49/tsurugi_dbapi-0.9.0-cp310-abi3-macosx_11_0_arm64.whl", hash = "sha256:8e3e1780c110dcec945390de2c677a1bf7fca744eb54fb0b81fb3a79640939a2", size = 2342419, upload-time = "2026-04-06T02:53:26.166Z" },
-    { url = "https://files.pythonhosted.org/packages/63/ae/12d254537faaf7e2ae7734d6102a908b043fafdd88c13961f489e2296a98/tsurugi_dbapi-0.9.0-cp310-abi3-manylinux_2_28_x86_64.whl", hash = "sha256:dd6f030f66c89f3ca25dbfd441977948645329d41df60b910f3a809f4857d4f0", size = 2599157, upload-time = "2026-04-06T02:53:27.484Z" },
-    { url = "https://files.pythonhosted.org/packages/ec/71/ebb7aa098eb7d2b1691d38bae74bea88cfea3d1e2eaaed20771c2970a674/tsurugi_dbapi-0.9.0-cp310-abi3-musllinux_1_2_x86_64.whl", hash = "sha256:c3ea336e09b699f0565e52f0a01aeeb1f7bd33b07da8aae2c4e7998f1063b312", size = 2815709, upload-time = "2026-04-06T02:53:23.005Z" },
-    { url = "https://files.pythonhosted.org/packages/12/71/d69965dd99812bf998864f72f5cdae1de31786d1c042ba6c7853762d6b68/tsurugi_dbapi-0.9.0-cp310-abi3-win_amd64.whl", hash = "sha256:f0606dc4b71f394a4a78d4dfd6a1031bce5f02ebdf125ff7d028dc129b33d642", size = 2236744, upload-time = "2026-04-06T02:53:24.71Z" },
-]
-
-[[package]]
-name = "tsurugi-demo"
+name = "tsurugi-benchmark"
 version = "0.1.0"
 source = { virtual = "." }
 dependencies = [
@@ -636,6 +624,18 @@ requires-dist = [
 
 [package.metadata.requires-dev]
 dev = []
+
+[[package]]
+name = "tsurugi-dbapi"
+version = "0.9.0"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/dd/96/367f9ac179575be6be992dffdf50bf48be245e2fa8884887666eecb3bb9b/tsurugi_dbapi-0.9.0.tar.gz", hash = "sha256:f4bc8c4c3953fbbaf2cbfdda0d06930f832162ed95a1fdf55b68c7b227db9f95", size = 219845, upload-time = "2026-04-06T02:53:28.869Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/1d/4c/6fbbb49191af523383193da29d2833fe3e30b765d34c4392cf9b9c5f7e49/tsurugi_dbapi-0.9.0-cp310-abi3-macosx_11_0_arm64.whl", hash = "sha256:8e3e1780c110dcec945390de2c677a1bf7fca744eb54fb0b81fb3a79640939a2", size = 2342419, upload-time = "2026-04-06T02:53:26.166Z" },
+    { url = "https://files.pythonhosted.org/packages/63/ae/12d254537faaf7e2ae7734d6102a908b043fafdd88c13961f489e2296a98/tsurugi_dbapi-0.9.0-cp310-abi3-manylinux_2_28_x86_64.whl", hash = "sha256:dd6f030f66c89f3ca25dbfd441977948645329d41df60b910f3a809f4857d4f0", size = 2599157, upload-time = "2026-04-06T02:53:27.484Z" },
+    { url = "https://files.pythonhosted.org/packages/ec/71/ebb7aa098eb7d2b1691d38bae74bea88cfea3d1e2eaaed20771c2970a674/tsurugi_dbapi-0.9.0-cp310-abi3-musllinux_1_2_x86_64.whl", hash = "sha256:c3ea336e09b699f0565e52f0a01aeeb1f7bd33b07da8aae2c4e7998f1063b312", size = 2815709, upload-time = "2026-04-06T02:53:23.005Z" },
+    { url = "https://files.pythonhosted.org/packages/12/71/d69965dd99812bf998864f72f5cdae1de31786d1c042ba6c7853762d6b68/tsurugi_dbapi-0.9.0-cp310-abi3-win_amd64.whl", hash = "sha256:f0606dc4b71f394a4a78d4dfd6a1031bce5f02ebdf125ff7d028dc129b33d642", size = 2236744, upload-time = "2026-04-06T02:53:24.71Z" },
+]
 
 [[package]]
 name = "typing-extensions"
